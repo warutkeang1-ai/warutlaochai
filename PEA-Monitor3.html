@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PEA Monitor - CTVT Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&family=Sarabun:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #12151A;
+    --panel: #1B212B;
+    --panel-hi: #232A36;
+    --border: #2B3340;
+    --text-primary: #E9ECF1;
+    --text-secondary: #8B93A1;
+    --text-dim: #5A6270;
+    --pea-purple: #8B5CF6;
+    --ok: #34D399;
+    --warn: #FBBF24;
+    --alarm: #FB5C5C;
+    --offline: #6B7280;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -5%, rgba(139,92,246,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 400px at 100% 0%, rgba(251,92,92,0.05), transparent 60%),
+      var(--bg);
+    color: var(--text-primary);
+    font-family: 'Sarabun', sans-serif;
+    min-height: 100vh;
+    padding: 28px 24px 60px;
+  }
+
+  /* ---------- Header ---------- */
+  .topbar {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    flex-wrap: wrap; gap: 16px; max-width: 1320px; margin: 0 auto 20px;
+    padding-bottom: 20px; border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-mark {
+    width: 42px; height: 42px; border-radius: 10px;
+    background: linear-gradient(145deg, var(--pea-purple), #5B3A9E);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 15px;
+    color: #fff; box-shadow: 0 0 22px rgba(139,92,246,0.45); flex-shrink: 0;
+  }
+  h1 { font-family: 'Kanit', sans-serif; font-weight: 600; font-size: 21px; }
+  .subtitle { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+  .connection {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color: var(--text-secondary); background: var(--panel);
+    border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px;
+  }
+  .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 2s infinite; }
+  .pulse-dot.err { background: var(--alarm); animation: pulseErr 1.2s infinite; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(52,211,153,0.55); }
+    70%  { box-shadow: 0 0 0 9px rgba(52,211,153,0); }
+    100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); }
+  }
+  @keyframes pulseErr {
+    0%   { box-shadow: 0 0 0 0 rgba(251,92,92,0.6); }
+    70%  { box-shadow: 0 0 0 9px rgba(251,92,92,0); }
+    100% { box-shadow: 0 0 0 0 rgba(251,92,92,0); }
+  }
+
+  /* ---------- Tabs ---------- */
+  .tabs {
+    max-width: 1320px; margin: 0 auto 22px; display: flex; gap: 8px;
+  }
+  .tab-btn {
+    font-family: 'Kanit', sans-serif; font-size: 14px; font-weight: 500;
+    color: var(--text-secondary); background: var(--panel); border: 1px solid var(--border);
+    padding: 9px 20px; border-radius: 999px; cursor: pointer; transition: all .15s ease;
+  }
+  .tab-btn:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+  .tab-btn.active { background: var(--pea-purple); color: #fff; border-color: var(--pea-purple); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ---------- Summary strip ---------- */
+  .summary {
+    max-width: 1320px; margin: 0 auto 26px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;
+  }
+  .summary-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px; position: relative; overflow: hidden;
+  }
+  .summary-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--accent, var(--pea-purple));
+  }
+  .summary-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .summary-value { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 600; }
+
+  /* ---------- Device grid (card view) ---------- */
+  .grid {
+    max-width: 1320px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px; position: relative; border-left: 3px solid var(--status-color, var(--ok));
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,0,0,0.35); }
+  .card.stale { opacity: 0.55; filter: grayscale(0.4); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+  .device-id { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+  .device-time { font-size: 11.5px; color: var(--text-dim); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+  .status-badge {
+    font-family: 'Kanit', sans-serif; font-size: 12px; font-weight: 500; padding: 5px 12px;
+    border-radius: 999px; background: color-mix(in srgb, var(--status-color, var(--ok)) 18%, transparent);
+    color: var(--status-color, var(--ok)); border: 1px solid color-mix(in srgb, var(--status-color, var(--ok)) 40%, transparent);
+    white-space: nowrap;
+  }
+  .ct-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+  .ct-gauge { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .ct-label { font-size: 10.5px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; letter-spacing: 0.5px; }
+  .ct-value { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; }
+  .ct-value .unit { font-size: 10px; color: var(--text-dim); font-weight: 400; }
+  .meta-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: 14px; border-top: 1px solid var(--border); margin-bottom: 10px;
+  }
+  .meta-item { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); }
+  .meta-item strong { color: var(--text-primary); font-weight: 600; }
+  .signal-bars { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+  .signal-bars span { width: 3px; background: var(--text-dim); border-radius: 1px; }
+  .signal-bars span.on { background: var(--ok); }
+  .remark {
+    font-size: 11.5px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace;
+    line-height: 1.5; max-height: 32px; overflow: hidden; text-overflow: ellipsis;
+  }
+  .door-icon { font-size: 14px; }
+
+  /* ---------- Map view ---------- */
+  .legend {
+    max-width: 1320px; margin: 0 auto 16px; display: flex; gap: 20px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .map-wrap {
+    max-width: 1320px; margin: 0 auto; border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; height: 560px; position: relative; background: var(--panel);
+  }
+  #map { width: 100%; height: 100%; }
+  .map-placeholder {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px; text-align: center; color: var(--text-secondary);
+    font-family: 'Kanit', sans-serif; padding: 24px;
+  }
+  .map-placeholder.error { color: var(--alarm); }
+  .map-placeholder code {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--panel-hi);
+    padding: 2px 8px; border-radius: 6px; color: var(--text-primary);
+  }
+  .gm-info-title { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 14px; margin-bottom: 4px; color: #1B212B; }
+  .gm-info-row { font-size: 12.5px; color: #444; margin-bottom: 2px; }
+  .gm-info-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-top: 4px; }
+
+  /* ---------- Shared ---------- */
+  .placeholder {
+    max-width: 1320px; margin: 60px auto; text-align: center; color: var(--text-secondary);
+    font-family: 'Kanit', sans-serif;
+  }
+  .placeholder.error { color: var(--alarm); }
+  footer {
+    max-width: 1320px; margin: 20px auto 0; text-align: center; font-size: 11.5px;
+    color: var(--text-dim); font-family: 'JetBrains Mono', monospace;
+  }
+
+  @media (max-width: 520px) {
+    .ct-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">PEA</div>
+      <div>
+        <h1>CTVT Monitoring System</h1>
+        <div class="subtitle">ระบบเฝ้าระวังตู้มิเตอร์ไฟฟ้าแบบ Real-time</div>
+      </div>
+    </div>
+    <div class="connection">
+      <span class="pulse-dot" id="pulseDot"></span>
+      <span id="connectionText">กำลังเชื่อมต่อ...</span>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tabBtnCards" onclick="switchTab('cards')">ภาพรวม (การ์ด)</button>
+    <button class="tab-btn" id="tabBtnMap" onclick="switchTab('map')">แผนที่</button>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <!-- ============ TAB: CARDS ============ -->
+  <div class="tab-panel active" id="panelCards">
+    <div class="placeholder" id="cardsPlaceholder">กำลังโหลดข้อมูล...</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <!-- ============ TAB: MAP ============ -->
+  <div class="tab-panel" id="panelMap">
+    <div class="legend">
+      <div class="legend-item"><span class="legend-dot" style="background:var(--alarm)"></span> ผิดปกติ (Alarm)</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--warn)"></span> เตือน (Warning)</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--ok)"></span> ปกติ (Normal)</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--offline)"></span> ไม่ได้อัพเดต</div>
+    </div>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div class="map-placeholder" id="mapPlaceholder">กำลังโหลดแผนที่...</div>
+    </div>
+  </div>
+
+  <footer id="footerNote">ยังไม่ได้ตั้งค่า WEB_APP_URL / TOKEN / GOOGLE_MAPS_API_KEY — แก้ไขที่ต้นไฟล์นี้</footer>
+
+<script>
+/* ==========================================================
+   ตั้งค่าตรงนี้ก่อนใช้งาน (ใช้ร่วมกันทั้งแท็บการ์ดและแผนที่)
+   ========================================================== */
+const CONFIG = {
+  WEB_APP_URL: "https://script.google.com/macros/s/AKfycbwvtJUwdTgGfdvWSsr9D9MPfTjbeLEbMzr4X5jzyNmgLUQ_XLjDk3s62zoY8yTO1zmv/exec",
+  TOKEN: "f4ae4c2a-cf29-4a03-85ed-1eaebde038d5",
+  GOOGLE_MAPS_API_KEY: "AIzaSyDvmQlEHMTdPoKf8yYfHj0i-dAAb7OeIZ8",
+  REFRESH_MS: 5000,
+  STALE_SEC: 30,
+  DEFAULT_CENTER: { lat: 16.4322, lng: 102.8236 },
+  DEFAULT_ZOOM: 11
+};
+
+const STATUS_COLOR = { Alarm: '#FB5C5C', Warning: '#FBBF24', Normal: '#34D399', Offline: '#6B7280' };
+const STATUS_LABEL = { Alarm: 'ผิดปกติ', Warning: 'เตือน', Normal: 'ปกติ', Offline: 'ไม่ได้อัพเดต' };
+
+let currentTab = 'cards';
+let map = null, markers = [], infoWindow = null, mapReady = false;
+let pollTimer = null;
+
+/* ---------- Tab switching ---------- */
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabBtnCards').classList.toggle('active', tab === 'cards');
+  document.getElementById('tabBtnMap').classList.toggle('active', tab === 'map');
+  document.getElementById('panelCards').classList.toggle('active', tab === 'cards');
+  document.getElementById('panelMap').classList.toggle('active', tab === 'map');
+
+  if (tab === 'map' && !mapReady) {
+    loadGoogleMaps();
+  }
+}
+
+/* ---------- Shared helpers ---------- */
+function fmtRelativeTime(dateStr) {
+  const str = String(dateStr);
+  const parts = str.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z)?$/);
+  if (!parts) return { text: dateStr, seconds: Infinity };
+
+  let d;
+  if (parts[7] === 'Z') {
+    // ISO UTC (เช่น 2026-07-14T22:36:15.000Z) ให้เบราว์เซอร์แปลงเป็นเวลาท้องถิ่นให้เอง
+    d = new Date(str);
+  } else {
+    // รูปแบบ yyyy-MM-dd HH:mm:ss (ไม่มี timezone) ถือเป็นเวลาท้องถิ่นตามที่ Sheet ส่งมา
+    d = new Date(parts[1], parts[2]-1, parts[3], parts[4], parts[5], parts[6]);
+  }
+
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  let text;
+  if (diffSec < 0) text = "เมื่อสักครู่";
+  else if (diffSec < 60) text = diffSec + " วินาทีที่แล้ว";
+  else if (diffSec < 3600) text = Math.floor(diffSec/60) + " นาทีที่แล้ว";
+  else text = Math.floor(diffSec/3600) + " ชั่วโมงที่แล้ว";
+  return { text, seconds: diffSec };
+}
+
+function effectiveStatus(dev) {
+  const rel = fmtRelativeTime(dev['Last Update']);
+  if (rel.seconds > CONFIG.STALE_SEC) return 'Offline';
+  return dev['Status'] || 'Offline';
+}
+
+function ctColor(value) {
+  return value < CONFIG.CT_MIN_NORMAL_A ? 'var(--alarm)' : 'var(--ok)';
+}
+CONFIG.CT_MIN_NORMAL_A = 0.05;
+
+function renderSignalBars(rssi) {
+  const bars = 4;
+  const levels = [-80, -70, -60, -50];
+  let html = '<div class="signal-bars">';
+  for (let i = 0; i < bars; i++) {
+    const on = rssi >= levels[i];
+    const h = 4 + i * 3;
+    html += `<span style="height:${h}px" class="${on ? 'on' : ''}"></span>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+/* ---------- Card rendering ---------- */
+function renderCard(dev) {
+  const status = effectiveStatus(dev);
+  const rel = fmtRelativeTime(dev['Last Update']);
+  const isStale = rel.seconds > CONFIG.STALE_SEC;
+  const color = `var(--${status.toLowerCase()})`;
+
+  const cts = [1,2,3,4].map(n => ({ label: 'CT' + n, value: parseFloat(dev['CT' + n]) || 0 }));
+  const ctHtml = cts.map(ct => `
+    <div class="ct-gauge">
+      <div class="ct-label">${ct.label}</div>
+      <div class="ct-value" style="color:${ctColor(ct.value)}">${ct.value.toFixed(3)}<span class="unit"> A</span></div>
+    </div>
+  `).join('');
+
+  const doorOpen = String(dev['Door']).toLowerCase() === 'open';
+  const doorIcon = doorOpen ? '&#128275;&#65039;' : '&#128274;';
+  const doorText = doorOpen ? 'เปิด' : 'ปิด';
+  const doorColor = doorOpen ? 'var(--warn)' : 'var(--ok)';
+  const remark = dev['Alarm'] || dev['Remark'] || '-';
+
+  return `
+    <div class="card ${isStale ? 'stale' : ''}" style="--status-color:${color}">
+      <div class="card-head">
+        <div>
+          <div class="device-id">${dev['DeviceID'] || '-'}</div>
+          <div class="device-time">${rel.text}</div>
+        </div>
+        <div class="status-badge">${isStale ? 'ไม่ได้อัพเดต' : (STATUS_LABEL[status] || status)}</div>
+      </div>
+      <div class="ct-row">${ctHtml}</div>
+      <div class="meta-row">
+        <div class="meta-item"><span class="door-icon">${doorIcon}</span> ประตู: <strong style="color:${doorColor}">${doorText}</strong></div>
+        <div class="meta-item">${renderSignalBars(Number(dev['RSSI']) || -100)}<strong>${dev['RSSI'] ?? '-'} dBm</strong></div>
+      </div>
+      <div class="remark" title="${remark}">${remark}</div>
+    </div>
+  `;
+}
+
+function renderCardsTab(devices) {
+  const placeholder = document.getElementById('cardsPlaceholder');
+  if (!devices.length) {
+    placeholder.style.display = 'block';
+    placeholder.textContent = 'ยังไม่มีข้อมูลอุปกรณ์ใน DashboardData';
+    document.getElementById('grid').innerHTML = '';
+    return;
+  }
+  placeholder.style.display = 'none';
+  document.getElementById('grid').innerHTML = devices.map(renderCard).join('');
+}
+
+/* ---------- Summary (shared across tabs) ---------- */
+function renderSummary(devices) {
+  const counts = { Alarm: 0, Warning: 0, Normal: 0, Offline: 0 };
+  devices.forEach(dev => { const s = effectiveStatus(dev); if (counts[s] !== undefined) counts[s]++; });
+
+  const cards = [
+    { label: 'อุปกรณ์ทั้งหมด', value: devices.length, color: 'var(--pea-purple)' },
+    { label: 'ผิดปกติ (Alarm)', value: counts.Alarm, color: 'var(--alarm)' },
+    { label: 'เตือน (Warning)', value: counts.Warning, color: 'var(--warn)' },
+    { label: 'ปกติ (Normal)', value: counts.Normal, color: 'var(--ok)' },
+    { label: 'ไม่ได้อัพเดต', value: counts.Offline, color: 'var(--offline)' },
+  ];
+  document.getElementById('summary').innerHTML = cards.map(c => `
+    <div class="summary-card" style="--accent:${c.color}">
+      <div class="summary-label">${c.label}</div>
+      <div class="summary-value" style="color:${c.color}">${c.value}</div>
+    </div>
+  `).join('');
+}
+
+/* ---------- Map rendering ---------- */
+function pinIcon(color) {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="34" height="44" viewBox="0 0 34 44">
+      <path d="M17 0C7.6 0 0 7.6 0 17c0 12.75 17 27 17 27s17-14.25 17-27C34 7.6 26.4 0 17 0z" fill="${color}" stroke="#12151A" stroke-width="1.5"/>
+      <circle cx="17" cy="17" r="6.5" fill="#12151A"/>
+    </svg>`;
+  return {
+    url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+    scaledSize: new google.maps.Size(34, 44),
+    anchor: new google.maps.Point(17, 44)
+  };
+}
+
+function clearMarkers() { markers.forEach(m => m.setMap(null)); markers = []; }
+
+function renderMapTab(devices) {
+  if (!map) return;
+  clearMarkers();
+  const bounds = new google.maps.LatLngBounds();
+  let plotted = 0;
+  const placeholder = document.getElementById('mapPlaceholder');
+
+  devices.forEach(dev => {
+    const lat = parseFloat(dev['Lat']);
+    const lng = parseFloat(dev['Long'] !== undefined ? dev['Long'] : dev['Lng']);
+    if (isNaN(lat) || isNaN(lng)) return;
+
+    const status = effectiveStatus(dev);
+    const color = STATUS_COLOR[status] || STATUS_COLOR.Offline;
+    const rel = fmtRelativeTime(dev['Last Update']);
+    const remark = dev['Alarm'] || dev['Remark'] || '-';
+
+    const marker = new google.maps.Marker({ position: { lat, lng }, map: map, icon: pinIcon(color), title: dev['DeviceID'] || '' });
+    marker.addListener('click', () => {
+      infoWindow.setContent(`
+        <div class="gm-info-title">${dev['DeviceID'] || '-'}</div>
+        <div class="gm-info-row">อัพเดตล่าสุด: ${rel.text}</div>
+        <div class="gm-info-row">CT1-4: ${['CT1','CT2','CT3','CT4'].map(k => (parseFloat(dev[k])||0).toFixed(2)).join(' / ')} A</div>
+        <div class="gm-info-row">ประตู: ${String(dev['Door']).toLowerCase() === 'open' ? 'เปิด' : 'ปิด'} · RSSI: ${dev['RSSI'] ?? '-'} dBm</div>
+        <div class="gm-info-row">หมายเหตุ: ${remark}</div>
+        <span class="gm-info-status" style="background:${color}22;color:${color}">${STATUS_LABEL[status] || status}</span>
+      `);
+      infoWindow.open(map, marker);
+    });
+
+    markers.push(marker);
+    bounds.extend(marker.getPosition());
+    plotted++;
+  });
+
+  if (plotted > 0) { map.fitBounds(bounds); if (plotted === 1) map.setZoom(15); }
+
+  if (plotted === 0) {
+    placeholder.style.display = 'flex';
+    placeholder.classList.remove('error');
+    placeholder.innerHTML = 'ยังไม่มีมิเตอร์เครื่องไหนมีพิกัด (Lat/Lng) ในชีต<br><code>DashboardData</code>';
+  } else {
+    placeholder.style.display = 'none';
+  }
+}
+
+function initMap() {
+  map = new google.maps.Map(document.getElementById('map'), {
+    center: CONFIG.DEFAULT_CENTER,
+    zoom: CONFIG.DEFAULT_ZOOM,
+    styles: [
+      { elementType: 'geometry', stylers: [{ color: '#1B212B' }] },
+      { elementType: 'labels.text.stroke', stylers: [{ color: '#12151A' }] },
+      { elementType: 'labels.text.fill', stylers: [{ color: '#8B93A1' }] },
+      { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2B3340' }] },
+      { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0F1319' }] },
+      { featureType: 'poi', stylers: [{ visibility: 'off' }] }
+    ]
+  });
+  infoWindow = new google.maps.InfoWindow();
+  mapReady = true;
+  renderMapTab(lastDevices);
+}
+
+function loadGoogleMaps() {
+  const placeholder = document.getElementById('mapPlaceholder');
+  if (CONFIG.GOOGLE_MAPS_API_KEY.includes('ใส่')) {
+    placeholder.classList.add('error');
+    placeholder.innerHTML = 'ยังไม่ได้ตั้งค่า <code>GOOGLE_MAPS_API_KEY</code><br>แก้ไขที่ต้นไฟล์นี้ก่อนใช้งาน';
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${CONFIG.GOOGLE_MAPS_API_KEY}&callback=initMap`;
+  script.async = true;
+  script.defer = true;
+  script.onerror = () => {
+    placeholder.classList.add('error');
+    placeholder.textContent = 'โหลด Google Maps ไม่สำเร็จ — ตรวจสอบ API Key';
+  };
+  document.head.appendChild(script);
+}
+
+/* ---------- Main fetch loop (feeds both tabs) ---------- */
+let lastDevices = [];
+
+async function fetchData() {
+  const dot = document.getElementById('pulseDot');
+  const connText = document.getElementById('connectionText');
+
+  if (CONFIG.WEB_APP_URL.includes('วาง URL') || CONFIG.TOKEN.includes('ใส่รหัส')) {
+    document.getElementById('cardsPlaceholder').textContent = 'ยังไม่ได้ตั้งค่า WEB_APP_URL / TOKEN ในไฟล์นี้';
+    document.getElementById('cardsPlaceholder').classList.add('error');
+    dot.classList.add('err');
+    connText.textContent = 'ยังไม่ได้ตั้งค่า';
+    return;
+  }
+
+  try {
+    const url = `${CONFIG.WEB_APP_URL}?token=${encodeURIComponent(CONFIG.TOKEN)}&t=${Date.now()}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+
+    const devices = (json.devices || []).sort((a,b) => String(a.DeviceID).localeCompare(String(b.DeviceID)));
+    lastDevices = devices;
+
+    renderCardsTab(devices);
+    renderSummary(devices);
+    if (mapReady) renderMapTab(devices);
+
+    dot.classList.remove('err');
+    connText.textContent = 'เชื่อมต่อสด · อัพเดตล่าสุด ' + new Date().toLocaleTimeString('th-TH');
+    document.getElementById('footerNote').textContent =
+      `รีเฟรชทุก ${CONFIG.REFRESH_MS/1000} วินาที · อุปกรณ์ทั้งหมด ${devices.length} เครื่อง`;
+
+  } catch (err) {
+    dot.classList.add('err');
+    connText.textContent = 'เชื่อมต่อไม่สำเร็จ: ' + err.message;
+    document.getElementById('cardsPlaceholder').style.display = 'block';
+    document.getElementById('cardsPlaceholder').classList.add('error');
+    document.getElementById('cardsPlaceholder').textContent = 'ดึงข้อมูลไม่สำเร็จ — ตรวจสอบ URL/Token หรือสถานะการ Deploy ของ Apps Script';
+  }
+}
+
+fetchData();
+pollTimer = setInterval(fetchData, CONFIG.REFRESH_MS);
+</script>
+</body>
+</html>
